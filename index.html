@@ -124,7 +124,16 @@ if(!isHR()&&currentPage==="employees"){
  p.innerHTML=head("My profile","Your own employment record")+table(["Employee no.","Name","Position","Department","Contract end"],employees.map(e=>'<tr><td>'+esc(e.employee_no)+'</td><td>'+esc(e.full_name)+'</td><td>'+esc(e.position)+'</td><td>'+esc(e.department)+'</td><td>'+esc(e.contract_end)+'</td></tr>'));return;
 }
 if(!isHR()){p.innerHTML=head("Restricted","HR access only.");return;}
-const rows=await getContracts();
+const contractRecords=await getContracts();
+const {data:employeeMaster,error:employeeMasterError}=await db.from("employees").select("*").order("full_name");
+if(employeeMasterError)throw employeeMasterError;
+const contractByNo=new Map(contractRecords.map(r=>[String(r.employee_no).trim().toLowerCase(),r]));
+const rows=(employeeMaster||[]).map(e=>{
+ const contract=contractByNo.get(String(e.employee_no||"").trim().toLowerCase());
+ if(contract)return {...e,...contract,__contractExists:true};
+ return {sn:null,supervisor:e.supervisor||"",employee_no:e.employee_no,worker_name:e.full_name||"",id_no:e.id_no||"",position:e.position||"",basic_salary:e.basic_salary??0,house_allowance:e.house_allowance??0,ot_salary:e.overtime_rate??0,food_water_allowance:e.food_water_allowance??0,signing_count:0,contract_no:"",contract_start:e.contract_start||null,contract_expiry:e.contract_end||null,contract_period:null,county:e.county||"",personal_phone:e.phone||"",emergency_contact:e.next_of_kin_phone||"",remarks:e.source_notes||"",nssf_no:e.nssf_no||"",nhif_sha_no:e.nhif_sha_no||"",kra_pin_no:e.kra_pin||"",bank_account_no:e.bank_account_no||"",__contractExists:false};
+});
+contractRows=rows;
 p.innerHTML=head("Employee Index","Search and manage the complete staff register.",'<button class="btn red" id="addEmployee">Add employee</button>')+
  '<div class="toolbar"><input id="empSearch" placeholder="Search name, employee number, ID, KRA, phone, bank..."><select id="deptFilter"><option value="">All positions</option></select><select id="statusFilter"><option value="">All statuses</option><option>Active</option><option>Expiring Soon</option><option>Expired</option><option>Terminated / Exited</option></select></div><div id="empTable" class="employee-table"></div><div id="empCards" class="employee-cards"></div>';
  [...new Set(rows.map(r=>r.position).filter(Boolean))].sort().forEach(value=>$("deptFilter").insertAdjacentHTML("beforeend",'<option value="'+esc(value)+'">'+esc(value)+'</option>'));
@@ -178,10 +187,11 @@ function parseContractCSV(t){const a=csvParse(t);if(a.length<2)throw Error("Past
 function contractEdit(r){
  if(!isHR()){toast("HR access only");return;}
  const fields=CONTRACT_FIELDS.map(([name,label,type])=>({name,label,type,required:["employee_no","worker_name"].includes(name),value:r?.[name]??(name==="food_water_allowance"?1820:["basic_salary","house_allowance","ot_salary","sn","signing_count","contract_period"].includes(name)?0:"")}));
+ fields.push({name:"remaining_days",label:"Remaining Days (calculated)",type:"text",value:r?contractDays(r):"—",disabled:true});
  modal(r?"View / Edit Employee · "+(r.employee_no||""):"Add employee record",fields,async v=>{
   ["sn","basic_salary","house_allowance","ot_salary","food_water_allowance","signing_count","contract_period"].forEach(k=>{v[k]=v[k]===""?0:Number(v[k]);if(!Number.isFinite(v[k]))throw Error("Invalid number in "+k)});
   v.contract_start=v.contract_start?fixDate(v.contract_start):null;v.contract_expiry=v.contract_expiry?fixDate(v.contract_expiry):null;v.employment_status=contractStatus(v);
-  const result=r?await db.from("contract_register").update(v).eq("employee_no",r.employee_no):await db.from("contract_register").insert(v);
+  const result=r&&r.__contractExists===false?await db.from("contract_register").insert(v):r?await db.from("contract_register").update(v).eq("employee_no",r.employee_no):await db.from("contract_register").insert(v);
   if(result.error)throw result.error;
  });
 }
