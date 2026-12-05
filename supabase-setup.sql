@@ -87,8 +87,10 @@ alter table public.payroll_records
 
 alter table public.employees
  add column if not exists national_id text,
+ add column if not exists id_no text,
  add column if not exists nssf_no text,
  add column if not exists sha_no text,
+ add column if not exists nhif_sha_no text,
  add column if not exists kra_pin text;
 
 -- Payslip-only employee identity view: exposes only fields needed on a payslip.
