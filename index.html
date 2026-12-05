@@ -81,6 +81,7 @@ function initCicoLanguage(){
 }
 
 const $=id=>document.getElementById(id);
+initCicoLanguage();
 function reportStartupError(label,error){const banner=$("loginError");const detail=error?.message||String(error||"Unknown error");if(banner){banner.textContent=label+": "+detail;banner.classList.remove("success");banner.classList.add("error")}console.error("[CICO HRMS] "+label,error)}
 function bind(id,event,handler){const element=$(id);if(!element){reportStartupError("HRMS initialization warning",new Error("Missing required element #"+id));return null}element.addEventListener(event,handler);return element}
 function handleForgotPassword(event){
