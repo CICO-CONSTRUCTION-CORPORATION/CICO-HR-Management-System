@@ -35,6 +35,18 @@ create table if not exists public.attendance (
   unique(employee_no,work_date)
 );
 
+
+-- Bilingual monthly time-sheet fields. Additive only: legacy attendance columns and RLS policies remain unchanged.
+alter table public.attendance
+  add column if not exists am_in text,
+  add column if not exists am_out text,
+  add column if not exists pm_in text,
+  add column if not exists pm_out text,
+  add column if not exists basic_hours numeric(5,2) default 8,
+  add column if not exists ot_mon_sat_hours numeric(5,2) default 0,
+  add column if not exists ot_sun_hol_hours numeric(5,2) default 0,
+  add column if not exists is_holiday boolean default false;
+
 create table if not exists public.leave_requests (
   id uuid primary key default gen_random_uuid(),
   employee_no text not null references public.employees(employee_no),
