@@ -261,6 +261,21 @@ using (public.is_hr() or employee_no = public.current_employee_no());
 drop policy if exists "hr attendance management" on public.attendance;
 create policy "hr attendance management" on public.attendance for all to authenticated
 using (public.is_hr()) with check (public.is_hr());
+-- Additional read-only access for Finance to import attendance totals into payslips.
+-- This is additive and leaves all existing attendance policies unchanged.
+do $ begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'attendance'
+      and policyname = 'finance attendance read for payroll'
+  ) then
+    create policy "finance attendance read for payroll"
+      on public.attendance for select to authenticated
+      using (public.is_finance());
+  end if;
+end $;
+
 
 drop policy if exists "leave read own or hr" on public.leave_requests;
 create policy "leave read own or hr" on public.leave_requests for select to authenticated
