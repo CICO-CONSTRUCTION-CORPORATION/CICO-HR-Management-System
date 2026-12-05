@@ -1,0 +1,16 @@
+{
+  "appId": "com.cico.hrmanagement",
+  "appName": "CICO HR MANAGEMENT",
+  "webDir": "www",
+  "server": {
+    "url": "https://cico-construction-corporation.github.io/CICO-HR-Management-System/",
+    "cleartext": false,
+    "allowNavigation": [
+      "cico-construction-corporation.github.io"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
