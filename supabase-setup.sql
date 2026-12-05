@@ -113,21 +113,67 @@ create table if not exists public.compliance_items (
   created_at timestamptz not null default now()
 );
 
+-- Role and ownership helpers bypass profiles RLS only for the current auth.uid().
+-- Restrict EXECUTE to authenticated users; never expose these SECURITY DEFINER helpers to anon.
+create or replace function public.current_user_role()
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $
+  select lower(btrim(coalesce(
+    (select p.role from public.profiles as p where p.id = auth.uid()),
+    'employee'
+  )))
+$;
+
 create or replace function public.current_role()
-returns text language sql stable security definer set search_path = public
-as $$ select coalesce((select role from public.profiles where id = auth.uid()), 'employee') $$;
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $ select public.current_user_role() $;
 
 create or replace function public.current_employee_no()
-returns text language sql stable security definer set search_path = public
-as $$ select employee_no from public.profiles where id = auth.uid() $$;
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $ select p.employee_no from public.profiles as p where p.id = auth.uid() $;
 
 create or replace function public.is_hr()
-returns boolean language sql stable security definer set search_path = public
-as $$ select public.current_role() in ('hr','admin','manager') $$;
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $ select public.current_user_role() in ('hr','admin','manager') $;
 
 create or replace function public.is_finance()
-returns boolean language sql stable security definer set search_path = public
-as $$ select public.current_role() in ('finance','admin') $$;
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $ select public.current_user_role() in ('finance','admin') $;
+
+revoke all on function public.current_user_role() from public, anon;
+revoke all on function public.current_role() from public, anon;
+revoke all on function public.current_employee_no() from public, anon;
+revoke all on function public.is_hr() from public, anon;
+revoke all on function public.is_finance() from public, anon;
+grant execute on function public.current_user_role() to authenticated;
+grant execute on function public.current_role() to authenticated;
+grant execute on function public.current_employee_no() to authenticated;
+grant execute on function public.is_hr() to authenticated;
+grant execute on function public.is_finance() to authenticated;
+
+update public.profiles
+set role = lower(btrim(role))
+where role is distinct from lower(btrim(role));
 
 alter table public.employees enable row level security;
 alter table public.profiles enable row level security;
@@ -149,7 +195,7 @@ using (public.is_hr()) with check (public.is_hr());
 
 drop policy if exists "profile self or hr read" on public.profiles;
 create policy "profile self or hr read" on public.profiles for select to authenticated
-using (id = auth.uid() or public.is_hr());
+using (id = (select auth.uid()) or (select public.is_hr()));
 drop policy if exists "hr profile management" on public.profiles;
 create policy "hr profile management" on public.profiles for all to authenticated
 using (public.is_hr()) with check (public.is_hr());
@@ -179,8 +225,8 @@ create policy "finance payroll management" on public.payroll_records for all to 
 using (public.is_finance()) with check (public.is_finance());
 
 drop policy if exists "hse read authenticated" on public.hse_incidents;
-create policy "hse read authenticated" on public.hse_incidents for select to authenticated
-using (public.is_hr() or public.current_role() = 'employee');
+create policy "hse read own or hr" on public.hse_incidents for select to authenticated
+using (public.is_hr() or reported_by = auth.uid());
 drop policy if exists "hr hse management" on public.hse_incidents;
 create policy "hr hse management" on public.hse_incidents for all to authenticated
 using (public.is_hr()) with check (public.is_hr());
