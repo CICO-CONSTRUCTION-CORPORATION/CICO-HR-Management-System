@@ -91,6 +91,19 @@ alter table public.employees
  add column if not exists sha_no text,
  add column if not exists kra_pin text;
 
+-- Payslip-only employee identity view: exposes only fields needed on a payslip.
+-- Employees see their own identity fields; Finance/Admin can prepare payroll using
+-- these limited fields without being granted access to employee bank details.
+create or replace view public.payslip_employee_details
+with (security_barrier = true) as
+select employee_no, full_name, position,
+       coalesce(national_id, id_no) as national_id,
+       nssf_no, coalesce(sha_no, nhif_sha_no) as sha_no, kra_pin
+from public.employees
+where public.is_finance() or employee_no = public.current_employee_no();
+revoke all on public.payslip_employee_details from public, anon;
+grant select on public.payslip_employee_details to authenticated;
+
 create table if not exists public.hse_incidents (
   id uuid primary key default gen_random_uuid(),
   incident_date date not null default current_date,
