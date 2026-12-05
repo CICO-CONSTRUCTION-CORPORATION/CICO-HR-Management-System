@@ -350,6 +350,3 @@ for each row execute procedure public.handle_new_user();
 -- Employee roster data is intentionally not embedded in this setup script.
 -- Import employee records through the authenticated HR workflow or a secure, access-controlled import.
 
-insert into public.vacancies(title,department,openings,status)
-select 'Site HR / Administration Support','Human Resources',1,'Open'
-where not exists(select 1 from public.vacancies where title='Site HR / Administration Support');
