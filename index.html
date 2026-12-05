@@ -84,7 +84,7 @@ async function applyLanguage(lang){
  translateCicoDom(document);
  const crumb=document.getElementById("crumb");if(crumb)crumb.textContent=pageTitle(currentPage);
  const app=document.getElementById("appView");
- if(app&&!app.classList.contains("hidden")){await renderPage();translateCicoDom(document.getElementById("page"));if(crumb)crumb.textContent=pageTitle(currentPage)}
+ if(app&&!app.classList.contains("hidden")){await renderPage();translateCicoDom(document);if(crumb)crumb.textContent=pageTitle(currentPage)}
 }
 function initCicoLanguage(){
  let saved="en";try{saved=localStorage.getItem("cico_lang")||localStorage.getItem("cico_hrms_language")||"en"}catch(_){}
@@ -395,7 +395,7 @@ function modal(title,fields,save){
   html+='</div>';
  }
  html+='</div><div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px"><button class="btn red" type="submit">Save changes</button><button class="btn light" type="button" id="cancelForm">Cancel</button></div></form></section>';
- overlay.innerHTML=html;document.body.appendChild(overlay);initEmployeePickers(overlay);const departmentSelect=overlay.querySelector("#record_department"),departmentCustom=overlay.querySelector("#record_department_custom");if(departmentSelect&&departmentCustom)departmentSelect.addEventListener("change",()=>{const other=departmentSelect.value==="__other__";departmentCustom.style.display=other?"block":"none";departmentCustom.required=other;if(!other)departmentCustom.value=""});
+ overlay.innerHTML=html;document.body.appendChild(overlay);translateCicoDom(overlay);initEmployeePickers(overlay);const departmentSelect=overlay.querySelector("#record_department"),departmentCustom=overlay.querySelector("#record_department_custom");if(departmentSelect&&departmentCustom)departmentSelect.addEventListener("change",()=>{const other=departmentSelect.value==="__other__";departmentCustom.style.display=other?"block":"none";departmentCustom.required=other;if(!other)departmentCustom.value=""});
  const close=()=>overlay.remove();
  $("closeRecordModal").addEventListener("click",close);$("cancelForm").addEventListener("click",close);
  overlay.addEventListener("click",event=>{if(event.target===overlay)close()});
