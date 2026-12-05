@@ -98,7 +98,7 @@ alter table public.employees
 -- these limited fields without being granted access to employee bank details.
 create or replace view public.payslip_employee_details
 with (security_barrier = true) as
-select employee_no, full_name, position,
+select employee_no, full_name, position, department,
        coalesce(national_id, id_no) as national_id,
        nssf_no, coalesce(sha_no, nhif_sha_no) as sha_no, kra_pin,
        basic_salary
