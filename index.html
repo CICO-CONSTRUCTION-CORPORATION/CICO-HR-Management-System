@@ -348,7 +348,7 @@ function modal(title,fields,save){
  $("modalForm").onsubmit=async ev=>{
   ev.preventDefault();const submit=ev.submitter;if(submit)submit.disabled=true;
   const invalid=[...overlay.querySelectorAll("[data-employee-picker]")].find(p=>!p.querySelector("input[type=hidden]").value);if(invalid){invalid.classList.add("invalid");invalid.querySelector("input[type=text]").focus();if(submit)submit.disabled=false;return}
-  const values=Object.fromEntries(new FormData(ev.target));if(values.department==="__other__"){values.department=String(values.department_custom||"").trim();if(!values.department){overlay.querySelector("#record_department_custom")?.focus();if(submit)submit.disabled=false;return}}delete values.department_custom;
+  const values=Object.fromEntries(new FormData(ev.target));if(values.department==="__other__"){values.department=String(values.department_custom||"").trim();if(!values.department){overlay.querySelector("#record_department_custom")?.focus();if(submit)submit.disabled=false;return}}if("department" in values&&!String(values.department||"").trim()){overlay.querySelector("#record_department")?.focus();if(submit)submit.disabled=false;return}delete values.department_custom;
   try{await save(values);close();toast("Saved successfully");await loadEmployees();await navigate(currentPage)}
   catch(e){toast(e.message||"Could not save this record");if(submit)submit.disabled=false}
  };
