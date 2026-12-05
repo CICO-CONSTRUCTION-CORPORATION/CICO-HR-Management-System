@@ -94,9 +94,9 @@ p.innerHTML=head("Dashboard","CICO HR overview · "+new Date().toLocaleDateStrin
 }else if(currentPage==="employees"||currentPage==="index"){
 if(!isHR()&&currentPage==="employees"){p.innerHTML=head("My profile","Your own employment record")+table(["Employee no.","Name","Position","Department","Contract end"],employees.map(e=>'<tr><td>'+esc(e.employee_no)+'</td><td>'+esc(e.full_name)+'</td><td>'+esc(e.position)+'</td><td>'+esc(e.department)+'</td><td>'+esc(e.contract_end)+'</td></tr>'));return}
 p.innerHTML=head(currentPage==="index"?"Employee Index":"Employees",currentPage==="index"?"Search the A–Z staff register by name or employee number.":"Manage employee employment records.",isHR()?'<button class="btn red" id="addEmployee">Add employee</button>':"")+'<div class="toolbar"><input id="empSearch" placeholder="Search name, employee number, position..."><select id="deptFilter"><option value="">All departments</option>'+[...new Set(employees.map(e=>e.department))].sort().map(d=>'<option>'+esc(d)+'</option>').join("")+'</select><select id="statusFilter"><option value="">All statuses</option><option>Active</option><option>Terminated</option></select></div><div id="empTable"></div>';
-const draw=()=>{const q=$("empSearch").value.toLowerCase(),d=$("deptFilter").value,s=$("statusFilter").value;const list=employees.filter(e=>(!q||[e.employee_no,e.full_name,e.position].join(" ").toLowerCase().includes(q))&&(!d||e.department===d)&&(!s||e.status===s));$("empTable").innerHTML=table(["Employee no.","Name","Position","Department","Grade","Supervisor","Contract end","Status"],list.map(e=>'<tr><td><strong>'+esc(e.employee_no)+'</strong></td><td>'+esc(e.full_name)+'</td><td>'+esc(e.position)+'</td><td>'+esc(e.department)+'</td><td>'+esc(e.grade)+'</td><td>'+esc(e.supervisor)+'</td><td>'+esc(e.contract_end)+'</td><td><span class="pill '+(e.status==="Active"?"good":"bad")+'">'+esc(e.status)+'</span></td></tr>'))};
+const draw=()=>{const q=$("empSearch").value.toLowerCase(),d=$("deptFilter").value,s=$("statusFilter").value;const list=employees.filter(e=>(!q||[e.employee_no,e.full_name,e.position].join(" ").toLowerCase().includes(q))&&(!d||e.department===d)&&(!s||e.status===s));$("empTable").innerHTML=table(["Employee no.","Name","Gender","Phone","Position","Department","Grade","Supervisor","Contract start","Contract end","Contract status","Employment status","Action"],list.map(e=>'<tr><td><strong>'+esc(e.employee_no)+'</strong></td><td>'+esc(e.full_name)+'</td><td>'+esc(e.gender)+'</td><td>'+esc(e.phone)+'</td><td>'+esc(e.position)+'</td><td>'+esc(e.department)+'</td><td>'+esc(e.grade)+'</td><td>'+esc(e.supervisor)+'</td><td>'+esc(e.contract_start)+'</td><td>'+esc(e.contract_end)+'</td><td>'+esc(e.contract_status)+'</td><td><span class="pill '+(e.status==="Active"?"good":"bad")+'">'+esc(e.status)+'</span></td><td><button class="btn light small" data-edit-employee="'+esc(e.employee_no)+'">Edit</button></td></tr>'))};
 ["empSearch","deptFilter","statusFilter"].forEach(id=>$(id).addEventListener("input",draw));draw();
-if(isHR())$("addEmployee").addEventListener("click",()=>employeeForm());
+if(isHR())$("addEmployee").addEventListener("click",()=>employeeForm());if(isHR())document.querySelectorAll("[data-edit-employee]").forEach(b=>b.addEventListener("click",()=>employeeForm(employees.find(e=>e.employee_no===b.dataset.editEmployee))));
 }else if(currentPage==="attendance"){
 p.innerHTML=head("Attendance","Daily attendance and overtime records.")+(isHR()?'<button class="btn red" id="markAttendance">Record attendance</button>':"")+'<div class="toolbar"><input type="date" id="attDate" value="'+today()+'"></div><div id="attRows"></div>';
 const draw=async()=>{if(!isHR()&&!profile.employee_no){$("attRows").innerHTML=table(["Date","Employee","Department","Status","Hours","Notes"],[]);return}let q=db.from("attendance").select("*,employees(full_name,department)").order("work_date",{ascending:false}).limit(500);if(!isHR())q=q.eq("employee_no",profile.employee_no);else q=q.eq("work_date",$("attDate").value);const {data,error}=await q;if(error)throw error;$("attRows").innerHTML=table(["Date","Employee","Department","Status","Hours","Notes"],(data||[]).map(x=>'<tr><td>'+esc(x.work_date)+'</td><td>'+esc(x.employees?.full_name||x.employee_no)+'</td><td>'+esc(x.employees?.department||"")+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.hours)+'</td><td>'+esc(x.notes)+'</td></tr>'))};await draw();$("attDate").addEventListener("change",draw);if(isHR())$("markAttendance").addEventListener("click",()=>attendanceForm());
@@ -104,8 +104,8 @@ const draw=async()=>{if(!isHR()&&!profile.employee_no){$("attRows").innerHTML=ta
 p.innerHTML=head("Leave management","Submit and review leave requests.",'<button class="btn red" id="newLeave">Request leave</button>')+'<div id="leaveRows"></div>';
 const {data,error}=await db.from("leave_requests").select("*,employees(full_name)").order("created_at",{ascending:false});if(error)throw error;$("leaveRows").innerHTML=table(["Employee","Type","Start","End","Days","Reason","Status","Action"],(data||[]).map(x=>'<tr><td>'+esc(x.employees?.full_name||x.employee_no)+'</td><td>'+esc(x.leave_type)+'</td><td>'+esc(x.start_date)+'</td><td>'+esc(x.end_date)+'</td><td>'+esc(x.days)+'</td><td>'+esc(x.reason)+'</td><td><span class="pill '+(x.status==="Approved"?"good":x.status==="Rejected"?"bad":"warn")+'">'+esc(x.status)+'</span></td><td>'+(isHR()&&x.status==="Pending"?'<button class="btn small" data-review="'+x.id+'" data-status="Approved">Approve</button> <button class="btn light small" data-review="'+x.id+'" data-status="Rejected">Reject</button>':"")+'</td></tr>'));$("newLeave").addEventListener("click",()=>leaveForm());document.querySelectorAll("[data-review]").forEach(b=>b.addEventListener("click",async()=>{const {error}=await db.from("leave_requests").update({status:b.dataset.status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",b.dataset.review);if(error)toast(error.message);else{toast("Leave request updated");navigate("leave")}}));
 }else if(currentPage==="payroll"){
-p.innerHTML=head("Payroll","Confidential payslips and payroll records.")+'<div class="notice">Payroll values are not imported from the employee index. Statutory calculations must be configured and verified against current Kenya requirements before payroll is run.</div><div id="payRows"></div>';
-if(!isFinance()&&!profile.employee_no){$("payRows").innerHTML=table(["Employee no.","Pay period","Gross","Deductions","Net","Status"],[]);return}let q=db.from("payroll_records").select("*").order("pay_period",{ascending:false});if(!isFinance())q=q.eq("employee_no",profile.employee_no);const {data,error}=await q;if(error)throw error;$("payRows").innerHTML=table(["Employee no.","Pay period","Basic pay","Allowances","Gross","Deductions","Net pay"],(data||[]).map(x=>'<tr><td>'+esc(x.employee_no)+'</td><td>'+esc(x.pay_period)+'</td><td>KES '+Number(x.basic_pay).toLocaleString()+'</td><td>KES '+Number(x.allowances).toLocaleString()+'</td><td>KES '+Number(x.gross_pay).toLocaleString()+'</td><td>KES '+Number(x.deductions).toLocaleString()+'</td><td><strong>KES '+Number(x.net_pay).toLocaleString()+'</strong></td></tr>'));
+p.innerHTML=head("Payroll","Confidential payroll, itemized earnings and deductions.",isFinance()?'<button class="btn red" id="addPayroll">Add payroll record</button>':"")+'<div class="notice">Salary figures are not present in the uploaded employee index. Enter verified pay amounts and deductions for each pay period. Statutory deductions are recorded as entered; verify applicable Kenya rates before approval.</div><div id="payRows"></div>';
+if(!isFinance()&&!profile.employee_no){$("payRows").innerHTML=table(["Employee no.","Pay period","Gross","Deductions","Net","Status"],[]);return}let q=db.from("payroll_records").select("*").order("pay_period",{ascending:false});if(!isFinance())q=q.eq("employee_no",profile.employee_no);const {data,error}=await q;if(error)throw error;$("payRows").innerHTML=table(["Employee no.","Pay period","Basic","House","Transport","Food/water","Other allowances","Overtime","Gross","PAYE","NSSF","SHIF","Housing levy","Other deductions","Net pay","Payment status"],(data||[]).map(x=>'<tr><td>'+esc(x.employee_no)+'</td><td>'+esc(x.pay_period)+'</td><td>KES '+Number(x.basic_pay).toLocaleString()+'</td><td>KES '+Number(x.house_allowance||0).toLocaleString()+'</td><td>KES '+Number(x.transport_allowance||0).toLocaleString()+'</td><td>KES '+Number(x.food_water_allowance||0).toLocaleString()+'</td><td>KES '+Number(x.other_allowances||0).toLocaleString()+'</td><td>KES '+Number(x.overtime_pay||0).toLocaleString()+'</td><td>KES '+Number(x.gross_pay).toLocaleString()+'</td><td>KES '+Number(x.paye||0).toLocaleString()+'</td><td>KES '+Number(x.nssf||0).toLocaleString()+'</td><td>KES '+Number(x.shif||0).toLocaleString()+'</td><td>KES '+Number(x.housing_levy||0).toLocaleString()+'</td><td>KES '+Number(x.other_deductions||0).toLocaleString()+'</td><td><strong>KES '+Number(x.net_pay).toLocaleString()+'</strong></td><td>'+esc(x.payment_status||"Draft")+'</td></tr>'));if(isFinance())$("addPayroll")?.addEventListener("click",()=>payrollForm());
 }else if(currentPage==="hse"){
 p.innerHTML=head("Safety & HSE","Record incidents and monitor site safety.",isHR()?'<button class="btn red" id="newIncident">Log incident</button>':"")+'<div id="hseRows"></div>';const {data,error}=await db.from("hse_incidents").select("*").order("incident_date",{ascending:false});if(error)throw error;$("hseRows").innerHTML=table(["Date","Category","Description","Severity","Lost time","Status"],(data||[]).map(x=>'<tr><td>'+esc(x.incident_date)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.severity)+'</td><td>'+ (x.lost_time?"Yes":"No")+'</td><td>'+esc(x.status)+'</td></tr>'));if(isHR())$("newIncident").addEventListener("click",()=>incidentForm());
 }else if(currentPage==="training"){
@@ -120,8 +120,76 @@ p.innerHTML=head("Compliance","Track statutory and project compliance deadlines.
 p.innerHTML=head("Settings","Account and system configuration.")+'<div class="card"><h3 class="cardtitle">Signed-in account</h3><p><strong>'+esc(user.email)+'</strong></p><p class="muted">Role: '+esc(profile.role)+' · Employee no.: '+esc(profile.employee_no||"Not linked")+'</p><p class="muted">Data is stored in the CICO secure database. Download regular database backups from Supabase project settings.</p></div><div class="card sectiongap"><h3 class="cardtitle">Project setup status</h3><p>Connected to Supabase authentication and database.</p><p class="muted">For access changes, contact the system administrator. Never share passwords or service-role keys.</p></div>';
 }
 }
-function modal(title,fields,save){const p=$("page");let html='<div class="card sectiongap"><h3 class="cardtitle">'+title+'</h3><form id="modalForm"><div class="formgrid">';for(const f of fields){html+='<div class="field"><label>'+f.label+'</label>';if(f.type==="select")html+='<select name="'+f.name+'" required>'+f.options.map(o=>'<option>'+esc(o)+'</option>').join("")+'</select>';else html+='<input name="'+f.name+'" type="'+(f.type||"text")+'" '+(f.required===false?"":"required")+' '+(f.value?'value="'+esc(f.value)+'"':"")+' placeholder="'+(f.placeholder||"")+'">';html+='</div>'}html+='</div><button class="btn red" type="submit">Save record</button> <button class="btn light" type="button" id="cancelForm">Cancel</button></form></div>';p.insertAdjacentHTML("beforeend",html);$("cancelForm").onclick=()=>p.lastElementChild.remove();$("modalForm").onsubmit=async ev=>{ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));try{await save(values);toast("Saved successfully");await loadEmployees();await navigate(currentPage)}catch(e){toast(e.message)}}}
-function employeeForm(){modal("Add employee",[{name:"employee_no",label:"Employee number"},{name:"full_name",label:"Full name"},{name:"position",label:"Position"},{name:"department",label:"Department"},{name:"grade",label:"Grade"},{name:"supervisor",label:"Supervisor"},{name:"contract_end",label:"Contract end",type:"date"},{name:"status",label:"Status",type:"select",options:["Active","Terminated"]}],async v=>{const {error}=await db.from("employees").insert(v);if(error)throw error})}
+function modal(title,fields,save){const p=$("page");let html='<div class="card sectiongap"><h3 class="cardtitle">'+title+'</h3><form id="modalForm"><div class="formgrid">';for(const f of fields){html+='<div class="field"><label>'+f.label+'</label>';if(f.type==="select")html+='<select name="'+f.name+'" '+(f.required===false?"":"required")+'>'+f.options.map(o=>'<option value="'+esc(o)+'" '+(String(o)===String(f.value??"")?'selected':'')+'>'+esc(o)+'</option>').join("")+'</select>';else html+='<input name="'+f.name+'" type="'+(f.type||"text")+'" '+(f.required===false?"":"required")+' '+(f.value?'value="'+esc(f.value)+'"':"")+' placeholder="'+(f.placeholder||"")+'">';html+='</div>'}html+='</div><button class="btn red" type="submit">Save record</button> <button class="btn light" type="button" id="cancelForm">Cancel</button></form></div>';p.insertAdjacentHTML("beforeend",html);$("cancelForm").onclick=()=>p.lastElementChild.remove();$("modalForm").onsubmit=async ev=>{ev.preventDefault();const values=Object.fromEntries(new FormData(ev.target));try{await save(values);toast("Saved successfully");await loadEmployees();await navigate(currentPage)}catch(e){toast(e.message)}}}
+function employeeForm(employee=null){
+ const fields=[
+  {name:"employee_no",label:"Employee number",required:true,value:employee?.employee_no||""},
+  {name:"full_name",label:"Full name",required:true,value:employee?.full_name||""},
+  {name:"id_no",label:"National ID / passport",value:employee?.id_no||""},
+  {name:"gender",label:"Gender",type:"select",required:false,options:["","Male","Female","Other"],value:employee?.gender||""},
+  {name:"phone",label:"Employee phone",value:employee?.phone||""},
+  {name:"next_of_kin_phone",label:"Next-of-kin phone",value:employee?.next_of_kin_phone||""},
+  {name:"county",label:"County",value:employee?.county||""},
+  {name:"origin",label:"Origin / locality",value:employee?.origin||""},
+  {name:"position",label:"Position / job title",required:true,value:employee?.position||""},
+  {name:"department",label:"Department",required:true,value:employee?.department||""},
+  {name:"grade",label:"Grade",value:employee?.grade||""},
+  {name:"supervisor",label:"Supervisor",value:employee?.supervisor||""},
+  {name:"contract_start",label:"Contract start",type:"date",required:false,value:employee?.contract_start||""},
+  {name:"contract_end",label:"Contract end",type:"date",required:false,value:employee?.contract_end||""},
+  {name:"contract_status",label:"Contract status",type:"select",required:false,options:["","Valid","Expiring ≤60 days","Expired","Terminated"],value:employee?.contract_status||""},
+  {name:"status",label:"Employment status",type:"select",options:["Active","Terminated"],value:employee?.status||"Active"},
+  {name:"kra_pin",label:"KRA PIN",value:employee?.kra_pin||""},
+  {name:"nssf_no",label:"NSSF number",value:employee?.nssf_no||""},
+  {name:"nhif_sha_no",label:"NHIF / SHA number",value:employee?.nhif_sha_no||""},
+  {name:"bank_account_no",label:"Bank account number",value:employee?.bank_account_no||""},
+  {name:"food_water_allowance",label:"Food & water allowance (KES)",type:"number",required:false,value:employee?.food_water_allowance??1820},
+  {name:"basic_salary",label:"Basic salary (KES)",type:"number",required:false,value:employee?.basic_salary??""},
+  {name:"house_allowance",label:"House allowance (KES)",type:"number",required:false,value:employee?.house_allowance??""},
+  {name:"overtime_rate",label:"Overtime rate (KES/hour)",type:"number",required:false,value:employee?.overtime_rate??""},
+  {name:"source_notes",label:"HR notes / source remarks",required:false,value:employee?.source_notes||""}
+ ];
+ modal(employee?"Edit employee master record":"Add complete employee record",fields,async v=>{
+  ["contract_start","contract_end"].forEach(k=>{if(v[k]==="")v[k]=null});
+  ["food_water_allowance","basic_salary","house_allowance","overtime_rate"].forEach(k=>{v[k]=v[k]===""?null:Number(v[k])});
+  v.gender_verified=employee?.gender_verified??false;
+  let result;
+  if(employee) result=await db.from("employees").update(v).eq("employee_no",employee.employee_no);
+  else result=await db.from("employees").insert(v);
+  if(result.error)throw result.error;
+ });
+}
+function payrollForm(){
+ const options=employees.map(e=>e.employee_no+" — "+e.full_name);
+ modal("Create payroll record",[
+  {name:"employee_no",label:"Employee",type:"select",options:options},
+  {name:"pay_period",label:"Pay period (e.g. 2026-12)",required:true},
+  {name:"basic_pay",label:"Basic pay (KES)",type:"number"},
+  {name:"house_allowance",label:"House allowance (KES)",type:"number",required:false},
+  {name:"transport_allowance",label:"Transport allowance (KES)",type:"number",required:false},
+  {name:"food_water_allowance",label:"Food & water allowance (KES)",type:"number",required:false,value:1820},
+  {name:"other_allowances",label:"Other allowances (KES)",type:"number",required:false},
+  {name:"overtime_pay",label:"Overtime pay (KES)",type:"number",required:false},
+  {name:"paye",label:"PAYE (KES)",type:"number",required:false},
+  {name:"nssf",label:"NSSF (KES)",type:"number",required:false},
+  {name:"shif",label:"SHIF (KES)",type:"number",required:false},
+  {name:"housing_levy",label:"Affordable housing levy (KES)",type:"number",required:false},
+  {name:"other_deductions",label:"Other deductions (KES)",type:"number",required:false},
+  {name:"currency",label:"Currency",type:"select",options:["KES"]},
+  {name:"payment_status",label:"Payment status",type:"select",options:["Draft","Approved","Paid","On hold"]},
+  {name:"notes",label:"Payroll notes",required:false}
+ ],async v=>{
+  const n=k=>Number(v[k]||0);
+  v.employee_no=(v.employee_no||"").split(" — ")[0];
+  ["basic_pay","house_allowance","transport_allowance","food_water_allowance","other_allowances","overtime_pay","paye","nssf","shif","housing_levy","other_deductions"].forEach(k=>v[k]=n(k));
+  v.allowances=v.house_allowance+v.transport_allowance+v.food_water_allowance+v.other_allowances;
+  v.gross_pay=v.basic_pay+v.allowances+v.overtime_pay;
+  v.deductions=v.paye+v.nssf+v.shif+v.housing_levy+v.other_deductions;
+  v.net_pay=v.gross_pay-v.deductions;
+  const {error}=await db.from("payroll_records").insert(v);
+  if(error)throw error;
+ });
+}
 function attendanceForm(){modal("Record attendance",[{name:"employee_no",label:"Employee number"},{name:"work_date",label:"Work date",type:"date",value:today()},{name:"status",label:"Status",type:"select",options:["Present","Absent","Off","Leave","Overtime"]},{name:"hours",label:"Hours",type:"number",required:false},{name:"notes",label:"Notes",required:false}],async v=>{v.created_by=user.id;const {error}=await db.from("attendance").upsert(v,{onConflict:"employee_no,work_date"});if(error)throw error})}
 function leaveForm(){modal("Request leave",[{name:"leave_type",label:"Leave type",type:"select",options:["Annual","Sick","Compassionate","Maternity","Paternity","Unpaid","Other"]},{name:"start_date",label:"Start date",type:"date"},{name:"end_date",label:"End date",type:"date"},{name:"days",label:"Number of days",type:"number"},{name:"reason",label:"Reason"}],async v=>{v.employee_no=profile.employee_no;const {error}=await db.from("leave_requests").insert(v);if(error)throw error})}
 function incidentForm(){modal("Log HSE incident",[{name:"incident_date",label:"Date",type:"date",value:today()},{name:"category",label:"Category"},{name:"description",label:"Description"},{name:"severity",label:"Severity",type:"select",options:["Low","Medium","High","Critical"]},{name:"lost_time",label:"Lost time (enter true/false)",required:false}],async v=>{v.lost_time=String(v.lost_time).toLowerCase()==="true";v.reported_by=user.id;const {error}=await db.from("hse_incidents").insert(v);if(error)throw error})}
