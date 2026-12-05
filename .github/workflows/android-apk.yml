@@ -51,14 +51,16 @@ jobs:
 
       - name: Apply CICO launcher icons
         run: |
-          python -m pip install --quiet Pillow
+          python -m pip install --quiet Pillow CairoSVG
           python - <<'PY'
           from PIL import Image
           from pathlib import Path
+          import cairosvg
 
           res = Path("android/app/src/main/res")
-          regular = Image.open("icon-512.png").convert("RGBA")
-          adaptive = Image.open("icon-maskable-512.png").convert("RGBA")
+          cairosvg.svg2png(url="icon.svg", write_to="/tmp/cico-icon.png", output_width=512, output_height=512)
+          regular = Image.open("/tmp/cico-icon.png").convert("RGBA")
+          adaptive = regular.copy()
 
           for density, size in {
               "mdpi": 48,
