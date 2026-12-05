@@ -99,7 +99,7 @@ function showApp(){$("loginView").classList.add("hidden");$("appView").classList
 async function loadProfile(){const {data,error}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();if(error)throw new Error("Could not load your public.profiles record: "+error.message);if(!data)throw new Error("No public.profiles row was found for the signed-in account ("+user.id+"). Ask an administrator to create the profile.");profile=data;profile.role=String(profile.role||"employee").trim().toLowerCase();profile.employee_no=profile.employee_no==null?null:(String(profile.employee_no).trim()||null);let employee=null;if(profile.employee_no){const {data:e,error:employeeError}=await db.from("employees").select("*").eq("employee_no",profile.employee_no).maybeSingle();if(employeeError)throw new Error("Could not load the linked employee record: "+employeeError.message);employee=e} $("userName").textContent=profile.full_name||employee?.full_name||user.email;$("userRole").textContent=profile.role.toUpperCase();$("avatar").textContent=($("userName").textContent[0]||"C").toUpperCase()}
 async function loadEmployees(){if(!isHR()&&!profile.employee_no){employees=[];return}let q=db.from("employees").select("*").order("full_name");if(!isHR())q=q.eq("employee_no",profile.employee_no);const {data,error}=await q;if(error)throw error;employees=data||[]}
 async function initApp(){await loadProfile();await loadEmployees();currentPage="dashboard";$("crumb").textContent="Dashboard";document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page==="dashboard"));await renderPage();$("loginError").textContent="";showApp()}
-async function navigate(page){currentPage=page;$("crumb").textContent=page==="index"?"Employee Index":page.charAt(0).toUpperCase()+page.slice(1);document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("sidebar").classList.remove("open");$("scrim").classList.remove("show");try{await renderPage()}catch(e){$("page").innerHTML='<div class="notice">Could not load this section: '+esc(e.message)+'</div>'}}
+async function navigate(page){currentPage=page;$("crumb").textContent=page==="index"?"Employee Index":page.charAt(0).toUpperCase()+page.slice(1);document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("sidebar").classList.remove("open");$("scrim").classList.remove("show");try{await renderPage()}catch(e){const core=["index","employees","contracts"].includes(page);$("page").innerHTML='<div class="notice"><strong>'+(core?'Core HR data could not be loaded':'This HR module is temporarily unavailable')+'</strong><p>'+(core?'Employee and contract records were not changed. Check the core Employees / Contracts database access.':'Your Employees and Contracts records remain available. This secondary module needs its Supabase table grants or Row Level Security policy checked.')+'</p><small>Technical detail: '+esc(e.message||"Unknown database error")+'</small></div>'}}
 function head(title,sub,action=""){return '<div class="pagehead"><div><h2>'+title+'</h2><p>'+sub+'</p></div>'+action+'</div>'}
 function metric(label,value,detail){return '<div class="card"><div class="metriclabel">'+label+'</div><div class="metric">'+value+'</div><div class="metriclabel">'+detail+'</div></div>'}
 function table(headers,rows){return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+(rows.length?rows.join(""):'<tr><td colspan="'+headers.length+'" class="empty">No records found</td></tr>')+'</tbody></table></div>'}
@@ -107,17 +107,23 @@ async function renderPage(){
 const p=$("page");
 if(currentPage==="contracts"){await renderContractRegister()}else if(currentPage==="expiry"){await renderExpiryAlerts()}else if(currentPage==="statutory"){await renderStatutoryAudit()}else if(currentPage==="exitlog"){await renderExitLog()}else if(currentPage==="documents"){await renderDocuments();
 }else if(currentPage==="dashboard"){
-const [{count:active},{count:pending},{data:att},{data:leave}] = await Promise.all([
+const [activeResult,pendingResult,attResult] = await Promise.allSettled([
 db.from("employees").select("*",{count:"exact",head:true}).eq("status","Active"),
 db.from("leave_requests").select("*",{count:"exact",head:true}).eq("status","Pending"),
-db.from("attendance").select("status").eq("work_date",today()),
-db.from("leave_requests").select("id").eq("status","Pending")
+db.from("attendance").select("status").eq("work_date",today())
 ]);
-const present=(att||[]).filter(x=>x.status==="Present").length;
+if(activeResult.status==="rejected"||activeResult.value?.error)throw new Error("Employee headcount query failed: "+(activeResult.reason?.message||activeResult.value?.error?.message));
+const active=activeResult.value.count;
+const pending=pendingResult.status==="fulfilled"&&!pendingResult.value.error?pendingResult.value.count:null;
+const att=attResult.status==="fulfilled"&&!attResult.value.error?attResult.value.data:null;
+const present=att?(att||[]).filter(x=>x.status==="Present").length:null;
+const secondaryWarnings=[];
+if(pending===null)secondaryWarnings.push("Leave summary is unavailable until leave_requests permissions are configured.");
+if(present===null)secondaryWarnings.push("Attendance summary is unavailable until attendance permissions are configured.");
 const end=new Date();end.setDate(end.getDate()+30);
 const expiring=employees.filter(e=>e.status==="Active"&&e.contract_end&&new Date(e.contract_end+"T00:00:00")<=end&&new Date(e.contract_end+"T00:00:00")>=new Date(today()+"T00:00:00")).length;
 p.innerHTML=head("Dashboard","CICO HR overview · "+new Date().toLocaleDateString())+
-'<div class="grid">'+metric("Active headcount",active??employees.length,"Active employees on register")+metric("Present today",present,"Attendance records entered today")+metric("Pending leave",pending??0,"Requests awaiting review")+metric("Contracts expiring · 30 days",expiring,"Based on register dates")+'</div>'+
+(secondaryWarnings.length?'<div class="notice"><strong>Some dashboard figures are unavailable.</strong><br>'+secondaryWarnings.map(esc).join("<br>")+' Employees and Contracts remain available.</div>':"")+'<div class="grid">'+metric("Active headcount",active??employees.length,"Active employees on register")+metric("Present today",present===null?"—":present,"Attendance records entered today")+metric("Pending leave",pending===null?"—":pending,"Requests awaiting review")+metric("Contracts expiring · 30 days",expiring,"Based on register dates")+'</div>'+
 '<div class="subgrid"><div class="card"><h3 class="cardtitle">HR alerts</h3><div class="alert">Review employee contract dates and update renewals where required.</div><div class="alert">Check medical fitness and training certificate expiry records.</div><div class="alert">Confirm statutory remittance due dates in Compliance.</div></div><div class="card"><h3 class="cardtitle">Department headcount</h3>'+table(["Department","Active staff"],[...new Set(employees.filter(e=>e.status==="Active").map(e=>e.department))].sort().map(d=>'<tr><td>'+esc(d)+'</td><td>'+employees.filter(e=>e.status==="Active"&&e.department===d).length+'</td></tr>'))+'</div></div>';
 }else if(currentPage==="employees"||currentPage==="index"){
 if(!isHR()&&currentPage==="employees"){
