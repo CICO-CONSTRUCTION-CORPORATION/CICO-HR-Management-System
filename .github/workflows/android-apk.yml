@@ -15,7 +15,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -101,23 +101,28 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Prepare permanent APK filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk cico-hr.apk
+
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CICO-HR-MANAGEMENT-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: cico-hr.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish public Android APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-latest
-          name: CICO HR MANAGEMENT for Android
+          tag_name: v1.0-latest
+          name: CICO HR Android APK (Latest)
           target_commitish: main
           body: |
             Installable Android application for CICO HR MANAGEMENT.
-            Download app-debug.apk and install it on your Android device.
+            Download cico-hr.apk and install it on your Android device.
             The app requires an internet connection for live HR records and Supabase services.
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: cico-hr.apk
+          draft: false
+          prerelease: false
           make_latest: true
