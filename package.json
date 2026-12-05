@@ -1,0 +1,16 @@
+{
+  "name": "cico-hr-management-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native Android application wrapper for the CICO HR Management System",
+  "scripts": {
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}
