@@ -108,3 +108,16 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish public Android APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: CICO HR MANAGEMENT for Android
+          target_commitish: main
+          body: |
+            Installable Android application for CICO HR MANAGEMENT.
+            Download app-debug.apk and install it on your Android device.
+            The app requires an internet connection for live HR records and Supabase services.
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
