@@ -100,7 +100,8 @@ create or replace view public.payslip_employee_details
 with (security_barrier = true) as
 select employee_no, full_name, position,
        coalesce(national_id, id_no) as national_id,
-       nssf_no, coalesce(sha_no, nhif_sha_no) as sha_no, kra_pin
+       nssf_no, coalesce(sha_no, nhif_sha_no) as sha_no, kra_pin,
+       basic_salary
 from public.employees
 where public.is_finance() or employee_no = public.current_employee_no();
 revoke all on public.payslip_employee_details from public, anon;
