@@ -366,7 +366,7 @@ async function renderDepartments(){
    }).join("");
    const unassignedHtml=isUnassigned?groupRows.filter(r=>!group.supervisors.includes(String(r.supervisor||"").trim())).map(r=>cicoRenderUnassignedEmployee(r,supervisorOptions)).join(""):"";
    const headcount=groupRows.length;
-   html.push('<details class="cico-dept" '+(query?"open":"")+'><summary><span class="cico-dept-name">'+esc(group.name)+'</span><span class="cico-dept-counts"><span>'+supervisorNames.length+' '+esc(t("Total Supervisors"))+'</span><strong>'+headcount+' '+esc(t("Total Headcount"))+'</strong></span></summary><div class="cico-dept-body">'+
+   html.push('<details class="cico-dept" '+(query?"open":"")+'><summary><span class="cico-dept-name">'+esc(t(group.name))+'</span><span class="cico-dept-counts"><span>'+supervisorNames.length+' '+esc(t("Total Supervisors"))+'</span><strong>'+headcount+' '+esc(t("Total Headcount"))+'</strong></span></summary><div class="cico-dept-body">'+
     (headcount?supervisorsHtml+unassignedHtml:'<div class="cico-dept-empty">'+esc(isUnassigned?t("No unassigned workers"):t("No workers assigned to this department yet."))+'</div>')+
     '</div></details>');
   });
