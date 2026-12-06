@@ -115,7 +115,7 @@ jobs:
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
 
           def block_span(source, name):
-              match = re.search(r'(?m)^\\s*' + re.escape(name) + r'\\s*\\{', source)
+              match = re.search(r'(?m)^\s*' + re.escape(name) + r'\s*\{', source)
               if not match:
                   return None
               opening = source.find('{', match.start())
@@ -133,12 +133,12 @@ jobs:
           settings = settings_path.read_text()
 
           if block_span(settings, 'pluginManagement') is None:
-              settings = 'pluginManagement {\\n    repositories {\\n        google()\\n        ' + mirror + '\\n        mavenCentral()\\n        gradlePluginPortal()\\n    }\\n}\\n\\n' + settings
+              settings = 'pluginManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\n\n' + settings
 
           plugin_span = block_span(settings, 'pluginManagement')
           if block_span(settings, 'dependencyResolutionManagement') is None:
               insertion = plugin_span[1]
-              dep = '\\n\\ndependencyResolutionManagement {\\n    repositories {\\n        google()\\n        ' + mirror + '\\n        mavenCentral()\\n    }\\n}'
+              dep = '\n\ndependencyResolutionManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n    }\n}'
               settings = settings[:insertion] + dep + settings[insertion:]
 
           for name in ('pluginManagement', 'dependencyResolutionManagement'):
@@ -146,15 +146,14 @@ jobs:
               section = settings[span[0]:span[1]]
               if mirror not in section:
                   if 'google()' in section:
-                      section = section.replace('google()', 'google()\\n        ' + mirror, 1)
+                      section = section.replace('google()', 'google()\n        ' + mirror, 1)
                   elif 'mavenCentral()' in section:
-                      section = section.replace('mavenCentral()', mirror + '\\n        mavenCentral()', 1)
+                      section = section.replace('mavenCentral()', mirror + '\n        mavenCentral()', 1)
                   else:
                       raise RuntimeError('No repository insertion point in ' + name)
                   settings = settings[:span[0]] + section + settings[span[1]:]
 
           settings_path.write_text(settings)
-          assert block_span(settings, 'pluginManagement')[0] == len(settings[:block_span(settings, 'pluginManagement')[0]])
           assert settings.index('pluginManagement {') < settings.index('dependencyResolutionManagement {')
           for name in ('pluginManagement', 'dependencyResolutionManagement'):
               span = block_span(settings, name)
@@ -172,9 +171,9 @@ jobs:
                       section = build[a:b]
                       if mirror not in section:
                           if 'google()' in section:
-                              section = section.replace('google()', 'google()\\n        ' + mirror, 1)
+                              section = section.replace('google()', 'google()\n        ' + mirror, 1)
                           elif 'mavenCentral()' in section:
-                              section = section.replace('mavenCentral()', mirror + '\\n        mavenCentral()', 1)
+                              section = section.replace('mavenCentral()', mirror + '\n        mavenCentral()', 1)
                           build = build[:a] + section + build[b:]
                           build_path.write_text(build)
 
