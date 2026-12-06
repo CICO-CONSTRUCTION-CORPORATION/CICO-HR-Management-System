@@ -38,6 +38,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Gradle with dependency caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: false
+          cache-cleanup: on-success
+
       - name: Accept Android SDK licenses and install build packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -50,6 +56,23 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Configure Maven Central mirror and retry-safe repositories
+        working-directory: android
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          for name in ("build.gradle", "settings.gradle"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              text = path.read_text()
+              if mirror not in text:
+                  text = text.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+                  path.write_text(text)
+          PY
 
       - name: Apply CICO launcher icons
         run: |
@@ -99,9 +122,21 @@ jobs:
       - name: Sync native app
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build debug APK (retry transient repository errors)
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt of 3"
+            if ./gradlew --no-daemon --max-workers=2 --retry 3 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Gradle build failed after 3 attempts."
+          exit 1
 
       - name: Prepare and verify cico-hr.apk
         run: |
