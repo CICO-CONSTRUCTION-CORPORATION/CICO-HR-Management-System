@@ -340,10 +340,10 @@ async function renderDepartments(){
   };
  });
  contractRows=records;
- const requestedMissing=master.filter(e=>/^CICO-0?3(3[7-9]|[4-5]\d)$/.test(String(e.employee_no||""))).length;
+ const requestedRangeCount=master.filter(e=>{const n=Number(String(e.employee_no||"").replace(/^CICO-/i,""));return n>=337&&n<=354}).length;
+ const unassignedCount=records.filter(r=>cicoDepartmentForSupervisor(r.supervisor)==="Unassigned / New Hires").length;
  const notice=$("departmentRegisterNotice");
- notice.innerHTML='<strong>'+esc(t("Live register"))+': '+master.length+'</strong> · '+esc(t("The live employees register contains"))+' '+master.length+' '+esc(t("records, not the requested 354. Employee numbers CICO-0337 to CICO-0354 are not currently present."))+
- (requestedMissing?'<br>'+requestedMissing+' records in the requested new-hire range were found.':"");
+ notice.innerHTML='<strong>'+esc(t("Live register"))+': '+master.length+'</strong> · '+master.length+' '+esc(t("employees are currently recorded; 354 were requested."))+' · '+esc(t("Unassigned workers"))+': '+unassignedCount+(requestedRangeCount?' · '+requestedRangeCount+' requested-range employees found.':'<br>'+esc(t("No employee numbers CICO-0337 to CICO-0354 are currently present.")));
  const supervisorOptions=[...new Set(CICO_DEPARTMENT_GROUPS.flatMap(g=>g.supervisors))].sort((a,b)=>a.localeCompare(b,"zh"));
  const search=$("departmentSearch"),accordion=$("departmentAccordion"),count=$("departmentSearchCount");
  const render=()=>{
