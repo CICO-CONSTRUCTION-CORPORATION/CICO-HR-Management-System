@@ -57,35 +57,6 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Configure Maven Central mirror and retry-safe repositories
-        working-directory: android
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-
-          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
-          settings_path = Path("settings.gradle")
-          settings = settings_path.read_text()
-          if "pluginManagement {" not in settings:
-              settings = 'pluginManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\n\n' + settings
-          if "dependencyResolutionManagement {" not in settings:
-              settings = 'dependencyResolutionManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n    }\n}\n\n' + settings
-          # Ensure any pre-existing settings repository scopes also use the mirror.
-          if mirror not in settings:
-              settings = settings.replace("google()", "google()\n        " + mirror)
-          settings_path.write_text(settings)
-          build_path = Path("build.gradle")
-          if build_path.exists():
-              build = build_path.read_text()
-              if mirror not in build and "mavenCentral()" in build:
-                  build = build.replace("mavenCentral()", mirror + "\n        mavenCentral()")
-                  build_path.write_text(build)
-          assert "pluginManagement {" in settings
-          assert "dependencyResolutionManagement {" in settings
-          assert "storage-download.googleapis.com/maven2/" in settings
-          print("Verified Google mirror in both Gradle settings repository scopes")
-          PY
-
       - name: Apply CICO launcher icons
         run: |
           python -m pip install --quiet Pillow CairoSVG
@@ -134,6 +105,82 @@ jobs:
       - name: Sync native app
         run: npx cap sync android
 
+      - name: Configure Maven Central mirror and retry-safe repositories
+        working-directory: android
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+
+          def block_span(source, name):
+              match = re.search(r'(?m)^\\s*' + re.escape(name) + r'\\s*\\{', source)
+              if not match:
+                  return None
+              opening = source.find('{', match.start())
+              depth = 0
+              for pos in range(opening, len(source)):
+                  if source[pos] == '{':
+                      depth += 1
+                  elif source[pos] == '}':
+                      depth -= 1
+                      if depth == 0:
+                          return match.start(), pos + 1
+              raise RuntimeError('Unclosed Gradle block: ' + name)
+
+          settings_path = Path('settings.gradle')
+          settings = settings_path.read_text()
+
+          if block_span(settings, 'pluginManagement') is None:
+              settings = 'pluginManagement {\\n    repositories {\\n        google()\\n        ' + mirror + '\\n        mavenCentral()\\n        gradlePluginPortal()\\n    }\\n}\\n\\n' + settings
+
+          plugin_span = block_span(settings, 'pluginManagement')
+          if block_span(settings, 'dependencyResolutionManagement') is None:
+              insertion = plugin_span[1]
+              dep = '\\n\\ndependencyResolutionManagement {\\n    repositories {\\n        google()\\n        ' + mirror + '\\n        mavenCentral()\\n    }\\n}'
+              settings = settings[:insertion] + dep + settings[insertion:]
+
+          for name in ('pluginManagement', 'dependencyResolutionManagement'):
+              span = block_span(settings, name)
+              section = settings[span[0]:span[1]]
+              if mirror not in section:
+                  if 'google()' in section:
+                      section = section.replace('google()', 'google()\\n        ' + mirror, 1)
+                  elif 'mavenCentral()' in section:
+                      section = section.replace('mavenCentral()', mirror + '\\n        mavenCentral()', 1)
+                  else:
+                      raise RuntimeError('No repository insertion point in ' + name)
+                  settings = settings[:span[0]] + section + settings[span[1]:]
+
+          settings_path.write_text(settings)
+          assert block_span(settings, 'pluginManagement')[0] == len(settings[:block_span(settings, 'pluginManagement')[0]])
+          assert settings.index('pluginManagement {') < settings.index('dependencyResolutionManagement {')
+          for name in ('pluginManagement', 'dependencyResolutionManagement'):
+              span = block_span(settings, name)
+              assert mirror in settings[span[0]:span[1]], 'Google mirror missing from ' + name
+
+          build_path = Path('build.gradle')
+          if build_path.exists():
+              build = build_path.read_text()
+              bs = block_span(build, 'buildscript')
+              if bs:
+                  repos_rel = block_span(build[bs[0]:bs[1]], 'repositories')
+                  if repos_rel:
+                      a = bs[0] + repos_rel[0]
+                      b = bs[0] + repos_rel[1]
+                      section = build[a:b]
+                      if mirror not in section:
+                          if 'google()' in section:
+                              section = section.replace('google()', 'google()\\n        ' + mirror, 1)
+                          elif 'mavenCentral()' in section:
+                              section = section.replace('mavenCentral()', mirror + '\\n        mavenCentral()', 1)
+                          build = build[:a] + section + build[b:]
+                          build_path.write_text(build)
+
+          print('Verified Google Maven mirror in pluginManagement and dependencyResolutionManagement')
+          PY
+
       - name: Build debug APK (retry transient repository errors)
         working-directory: android
         shell: bash
@@ -152,9 +199,8 @@ jobs:
 
       - name: Prepare and verify cico-hr.apk
         run: |
-          APK_PATH=$(find android/app/build/outputs/apk -name "*.apk" -type f | head -n 1)
-          echo "Found APK: ${APK_PATH:-<none>}"
-          test -n "$APK_PATH"
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          echo "Expected APK: $APK_PATH"
           test -s "$APK_PATH"
           cp "$APK_PATH" ./cico-hr.apk
           test -s ./cico-hr.apk
