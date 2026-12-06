@@ -59,7 +59,7 @@ jobs:
           const fs = require('node:fs');
           const { spawnSync } = require('node:child_process');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)];
           if (!scripts.length) throw new Error('No inline JavaScript blocks found in index.html');
           scripts.forEach((match, index) => {
             const file = `/tmp/cico-inline-${index + 1}.js`;
@@ -76,7 +76,7 @@ jobs:
           if (config.server?.url) throw new Error('Capacitor server.url must not be set for offline local bundling');
           if (config.server?.androidScheme !== 'https') throw new Error('Capacitor androidScheme must be https');
           if (config.android?.allowMixedContent !== true) throw new Error('Capacitor allowMixedContent must be true');
-          if (/<(?:script|link)\\b[^>]*(?:src|href)=["']https?:\\/\\//i.test(html)) throw new Error('External CDN script/link found in index.html');
+          if (/<(?:script|link)\b[^>]*(?:src|href)=["']https?:\/\//i.test(html)) throw new Error('External CDN script/link found in index.html');
           console.log('Capacitor config and offline resource checks passed');
           NODE
 
