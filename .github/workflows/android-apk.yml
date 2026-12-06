@@ -52,6 +52,34 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Validate offline HTML, JavaScript and Capacitor configuration
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { spawnSync } = require('node:child_process');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline JavaScript blocks found in index.html');
+          scripts.forEach((match, index) => {
+            const file = `/tmp/cico-inline-${index + 1}.js`;
+            fs.writeFileSync(file, match[1]);
+            const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+            if (check.status !== 0) {
+              process.stderr.write(check.stderr || check.stdout);
+              process.exit(check.status || 1);
+            }
+            console.log(`Syntax OK: index.html inline script ${index + 1}`);
+          });
+          const config = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+          if (config.webDir !== 'www') throw new Error('Capacitor webDir must be www for local bundled assets');
+          if (config.server?.url) throw new Error('Capacitor server.url must not be set for offline local bundling');
+          if (config.server?.androidScheme !== 'https') throw new Error('Capacitor androidScheme must be https');
+          if (config.android?.allowMixedContent !== true) throw new Error('Capacitor allowMixedContent must be true');
+          if (/<(?:script|link)\\b[^>]*(?:src|href)=["']https?:\\/\\//i.test(html)) throw new Error('External CDN script/link found in index.html');
+          console.log('Capacitor config and offline resource checks passed');
+          NODE
+
       - name: Install Capacitor
         run: npm install --no-audit --no-fund
 
@@ -65,7 +93,9 @@ jobs:
             --output www/vendor/supabase.min.js
           test -s www/index.html
           test -s www/vendor/supabase.min.js
+          node --check www/vendor/supabase.min.js
           grep -q "createClient" www/vendor/supabase.min.js
+          echo "Verified local Supabase library syntax"
           echo "Prepared local HRMS index and pinned Supabase JS 2.120.0"
 
       - name: Generate Android project
