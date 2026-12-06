@@ -436,7 +436,6 @@ async function renderDepartments(){
     }catch(error){toast("Could not assign supervisor: "+(error?.message||"Unknown error"));select.disabled=false;select.value=oldSupervisor||""}
    });
   });
- });
  };
  render();
  search.addEventListener("input",render);
