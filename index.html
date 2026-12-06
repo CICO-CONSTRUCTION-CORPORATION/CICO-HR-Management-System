@@ -329,7 +329,7 @@ async function renderDepartments(){
    ...(contract||{}),...e,
    employee_no:e.employee_no,
    worker_name:e.full_name||contract?.worker_name||"",
-   supervisor:String(e.supervisor||contract?.supervisor||"").trim(),
+   supervisor:e.supervisor==null?String(contract?.supervisor||"").trim():String(e.supervisor||"").trim(),
    position:e.position||contract?.position||"",
    id_no:e.id_no||contract?.id_no||"",
    personal_phone:e.phone||contract?.personal_phone||"",
