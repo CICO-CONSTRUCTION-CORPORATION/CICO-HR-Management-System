@@ -2,15 +2,6 @@
   "appId": "com.cico.hrmanagement",
   "appName": "CICO",
   "webDir": "www",
-  "server": {
-    "url": "https://cico-construction-corporation.github.io/Chongqing-International-Construction-Corporation-CICO-/",
-    "cleartext": false,
-    "allowNavigation": [
-      "cico-construction-corporation.github.io",
-      "*.supabase.co"
-    ],
-    "errorPath": "offline.html"
-  },
   "android": {
     "allowMixedContent": false
   }
