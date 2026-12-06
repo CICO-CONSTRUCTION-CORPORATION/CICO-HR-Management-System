@@ -2,7 +2,10 @@
   "appId": "com.cico.hrmanagement",
   "appName": "CICO",
   "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": true
   }
 }
