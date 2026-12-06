@@ -64,14 +64,28 @@ jobs:
           from pathlib import Path
 
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
-          for name in ("build.gradle", "settings.gradle"):
+          for name in ("settings.gradle", "build.gradle"):
               path = Path(name)
               if not path.exists():
                   continue
               text = path.read_text()
               if mirror not in text:
-                  text = text.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+                  # Put Google's mirror immediately after google() in every repository
+                  # block, covering pluginManagement, dependencyResolutionManagement,
+                  # and buildscript.repositories where those blocks exist.
+                  if "google()" in text:
+                      text = text.replace("google()", "google()\\n        " + mirror)
+                  else:
+                      text = text.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
                   path.write_text(text)
+          settings = Path("settings.gradle").read_text()
+          required = ("pluginManagement", "dependencyResolutionManagement")
+          for block in required:
+              if block not in settings:
+                  raise SystemExit(f"Generated settings.gradle is missing {block}")
+          if "storage-download.googleapis.com/maven2/" not in settings:
+              raise SystemExit("Google Maven mirror was not injected into settings.gradle")
+          print("Verified Google Maven Central mirror in generated settings.gradle")
           PY
 
       - name: Apply CICO launcher icons
@@ -128,7 +142,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Gradle build attempt $attempt of 3"
-            if ./gradlew --no-daemon --max-workers=2 --retry 3 assembleDebug; then
+            if ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 assembleDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
