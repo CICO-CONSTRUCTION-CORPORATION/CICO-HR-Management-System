@@ -27,6 +27,15 @@ jobs:
           cp index.html _site/
           cp .nojekyll _site/
 
+      - name: Bundle local Supabase browser library
+        run: |
+          mkdir -p _site/vendor
+          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
+            "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" \
+            --output _site/vendor/supabase.min.js
+          test -s _site/vendor/supabase.min.js
+          grep -q "createClient" _site/vendor/supabase.min.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
