@@ -74,9 +74,9 @@ jobs:
                   # block, covering pluginManagement, dependencyResolutionManagement,
                   # and buildscript.repositories where those blocks exist.
                   if "google()" in text:
-                      text = text.replace("google()", "google()\\n        " + mirror)
+                      text = text.replace("google()", "google()\n        " + mirror)
                   else:
-                      text = text.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                      text = text.replace("mavenCentral()", mirror + "\n        mavenCentral()")
                   path.write_text(text)
           settings = Path("settings.gradle").read_text()
           required = ("pluginManagement", "dependencyResolutionManagement")
