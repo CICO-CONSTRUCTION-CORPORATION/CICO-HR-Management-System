@@ -358,7 +358,7 @@ async function renderDepartments(){
   CICO_DEPARTMENT_GROUPS.forEach(group=>{
    const groupRows=filtered.filter(r=>cicoDepartmentForSupervisor(r.supervisor)===group.name);
    if(query&&!groupRows.length)return;
-   const supervisorNames=group.supervisors.filter(name=>groupRows.some(r=>String(r.supervisor||"").trim()===name)).sort((a,b)=>a.localeCompare(b,"zh"));
+   const supervisorNames=group.supervisors.slice().sort((a,b)=>a.localeCompare(b,"zh"));
    const isUnassigned=group.name==="Unassigned / New Hires";
    const supervisorsHtml=supervisorNames.map(supervisor=>{
     const workerRows=groupRows.filter(r=>r.supervisor===supervisor);
