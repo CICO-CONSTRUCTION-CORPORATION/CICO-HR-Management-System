@@ -66,29 +66,24 @@ jobs:
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
           settings_path = Path("settings.gradle")
           settings = settings_path.read_text()
-          # Ensure both settings-level repository scopes exist, then put the mirror
-          # between Google's Android repository and Maven Central in each scope.
           if "pluginManagement {" not in settings:
               settings = 'pluginManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\n\n' + settings
           if "dependencyResolutionManagement {" not in settings:
-              settings = settings.replace(
-                  "rootProject.name",
-                  'dependencyResolutionManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n    }\n}\n\nrootProject.name',
-                  1
-              )
-          # Patch any existing google() repository in settings.gradle.
-          settings = settings.replace("google()", "google()\n        " + mirror) if mirror not in settings else settings
+              settings = 'dependencyResolutionManagement {\n    repositories {\n        google()\n        ' + mirror + '\n        mavenCentral()\n    }\n}\n\n' + settings
+          # Ensure any pre-existing settings repository scopes also use the mirror.
+          if mirror not in settings:
+              settings = settings.replace("google()", "google()\n        " + mirror)
           settings_path.write_text(settings)
-          # The root buildscript may declare its own repositories; patch it too.
           build_path = Path("build.gradle")
           if build_path.exists():
               build = build_path.read_text()
               if mirror not in build and "mavenCentral()" in build:
                   build = build.replace("mavenCentral()", mirror + "\n        mavenCentral()")
                   build_path.write_text(build)
-          if "pluginManagement" not in settings or "dependencyResolutionManagement" not in settings or mirror not in settings:
-              raise SystemExit("Failed to configure both settings-level Maven repositories")
-          print("Verified Google mirror in pluginManagement and dependencyResolutionManagement")
+          assert "pluginManagement {" in settings
+          assert "dependencyResolutionManagement {" in settings
+          assert "storage-download.googleapis.com/maven2/" in settings
+          print("Verified Google mirror in both Gradle settings repository scopes")
           PY
 
       - name: Apply CICO launcher icons
