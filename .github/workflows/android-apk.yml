@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "manifest.webmanifest"
       - "icon-*.png"
+      - "apple-touch-icon.png"
       - "icon.svg"
       - "capacitor.config.json"
       - "package.json"
@@ -53,6 +54,19 @@ jobs:
 
       - name: Install Capacitor
         run: npm install --no-audit --no-fund
+
+      - name: Prepare bundled offline web app
+        run: |
+          mkdir -p www/vendor
+          cp index.html www/index.html
+          cp manifest.webmanifest icon.svg apple-touch-icon.png www/
+          curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
+            "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" \
+            --output www/vendor/supabase.min.js
+          test -s www/index.html
+          test -s www/vendor/supabase.min.js
+          grep -q "createClient" www/vendor/supabase.min.js
+          echo "Prepared local HRMS index and pinned Supabase JS 2.120.0"
 
       - name: Generate Android project
         run: npx cap add android
@@ -195,6 +209,15 @@ jobs:
           done
           echo "Gradle build failed after 3 attempts."
           exit 1
+
+      - name: Verify bundled APK web assets
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK_PATH"
+          unzip -l "$APK_PATH" | grep -F "assets/public/index.html"
+          unzip -l "$APK_PATH" | grep -F "assets/public/vendor/supabase.min.js"
+          unzip -p "$APK_PATH" assets/public/index.html | grep -F "./vendor/supabase.min.js"
+          echo "Verified offline HRMS entry point and local Supabase library inside APK"
 
       - name: Prepare and verify cico-hr.apk
         run: |
