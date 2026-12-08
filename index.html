@@ -35,7 +35,7 @@
     var boot=document.getElementById("bootView");
     if(boot&&!boot.classList.contains("hidden"))
       revealStartupDiagnostic("Startup exceeded 2.5 seconds. The sign-in screen was opened so you can retry.");
-  },2500);
+  },30000);
   window.__cicoRevealStartupDiagnostic=revealStartupDiagnostic;
 })();
 </script>
@@ -79,9 +79,11 @@
 <script>
 (function(){
  let bootSafetyTimer=null,bootResolved=false;
-  const withStartupTimeout=(promise,label)=>{let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after 2500 ms")),2500)})]).finally(()=>clearTimeout(timer))};
+  // HR startup includes several sequential Supabase reads; 2.5 seconds is too short on mobile networks.
+  const STARTUP_TIMEOUT_MS=30000;
+  const withStartupTimeout=(promise,label)=>{let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+STARTUP_TIMEOUT_MS+" ms")),STARTUP_TIMEOUT_MS)})]).finally(()=>clearTimeout(timer))};
  const boot=()=>{
-  bootSafetyTimer=setTimeout(()=>{const bootElement=document.getElementById("bootView");if(bootElement&&!bootElement.classList.contains("hidden"))showLogin("Network status: sign-in is taking too long. Check your mobile data or Wi-Fi, then try again.")},2000);
+  bootSafetyTimer=setTimeout(()=>{const bootElement=document.getElementById("bootView");if(bootElement&&!bootElement.classList.contains("hidden"))showLogin("Network status: sign-in is taking longer than expected. Check your mobile data or Wi-Fi, then try again.")},30000);
   const bootMessage=document.getElementById("bootMessage");let bootLanguage="en";try{bootLanguage=localStorage.getItem("cico_lang")||"en"}catch(_){}if(bootMessage)bootMessage.textContent=bootLanguage==="zh"?"正在加载 CICO 人力资源系统...":"Loading CICO HRMS...";
 
   const report=(label,error)=>{const banner=document.getElementById("loginError");const detail=error?.message||String(error||"Unknown error");if(banner){banner.textContent=label+": "+detail;banner.classList.remove("success");banner.classList.add("error")}console.error("[CICO HRMS] "+label,error)};
