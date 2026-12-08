@@ -199,7 +199,7 @@ function showExpiredRecoveryLink(){isRecoveryMode=false;history.replaceState(nul
 function showApp(){hideBoot();$("loginView").classList.add("hidden");$("appView").classList.remove("hidden")}
 async function loadProfile(){const {data,error}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();if(error)throw new Error("Could not load your public.profiles record: "+error.message);if(!data)throw new Error("No public.profiles row was found for the signed-in account ("+user.id+"). Ask an administrator to create the profile.");profile=data;profile.role=String(profile.role||"employee").trim().toLowerCase();profile.employee_no=profile.employee_no==null?null:(String(profile.employee_no).trim()||null);let employee=null;if(profile.employee_no){const {data:e,error:employeeError}=await db.from("employees").select("*").eq("employee_no",profile.employee_no).maybeSingle();if(employeeError)throw new Error("Could not load the linked employee record: "+employeeError.message);employee=e} $("userName").textContent=profile.full_name||employee?.full_name||user.email;$("userRole").textContent=profile.role.toUpperCase();$("avatar").textContent=($("userName").textContent[0]||"C").toUpperCase()}
 async function loadEmployees(){if(isFinance()&&!isHR()){const {data,error}=await db.from("payslip_employee_details").select("*").order("full_name");if(error)throw new Error("Could not load employee details for Finance. Confirm the payslip_employee_details view and its access SQL have been applied: "+error.message);employees=data||[];return}if(!isHR()&&!profile.employee_no){employees=[];return}let q=db.from("employees").select("*").order("full_name");if(!isHR())q=q.eq("employee_no",profile.employee_no);const {data,error}=await q;if(error)throw error;employees=data||[]}
-async function initApp(){await loadProfile();const departmentNav=document.querySelector('.navbtn[data-page="departments"]');if(departmentNav)departmentNav.hidden=!isHR();await loadEmployees();let initialPage="dashboard";const rawHash=window.location.hash.replace(/^#/,"");const isPageHash=rawHash&&!rawHash.includes("=")&&!rawHash.startsWith("access_token")&&!rawHash.startsWith("type=");let savedPage="";try{savedPage=localStorage.getItem("cico_last_page")||""}catch(_){}initialPage=isPageHash?rawHash:(savedPage||"dashboard");$("loginError").textContent="";showApp();await navigate(initialPage,true);await applyLanguage(cicoLanguage)}
+async function initApp(){await loadProfile();const departmentNav=document.querySelector('.navbtn[data-page="departments"]');if(departmentNav)departmentNav.hidden=!isHR();await loadEmployees();let initialPage="dashboard";const rawHash=window.location.hash.replace(/^#/,"");const isPageHash=rawHash&&!rawHash.includes("=")&&!rawHash.startsWith("access_token")&&!rawHash.startsWith("type=");let savedPage="";try{savedPage=localStorage.getItem("cico_last_page")||""}catch(_){}initialPage=isPageHash?rawHash:(savedPage||"dashboard");$("loginError").textContent="";showApp();await navigate(initialPage,true);try{await applyLanguage(cicoLanguage)}catch(languageError){console.warn("HR workspace opened; language translation could not finish",languageError)}}
 async function navigate(page,updateHash=true){
  const validPages=[...document.querySelectorAll(".navbtn[data-page]")].map(b=>b.dataset.page);
  if(!validPages.includes(page))page="dashboard";
@@ -858,6 +858,16 @@ async function processAuthEvent(){
  const pending=pendingAuthEvent;pendingAuthEvent=null;if(!pending)return;
  if(pending.event==="SIGNED_OUT"){
   if(!bootResolved)return;
+  // Ignore a delayed SIGNED_OUT notification if a newer login has already
+  // established a valid session (common during rapid mobile auth transitions).
+  try{
+   const {data,error}=await db.auth.getSession();
+   if(!error&&data?.session?.user){
+    user=data.session.user;
+    if(initializedUserId===user.id){if($("appView")?.classList.contains("hidden"))showApp();return}
+    return;
+   }
+  }catch(sessionCheckError){console.warn("Could not verify session after SIGNED_OUT event",sessionCheckError)}
   user=null;profile=null;employees=[];initializedUserId=null;showLogin(loginNotice);loginNotice="";return;
  }
  const nextUser=pending.session?.user;if(!nextUser)return;
